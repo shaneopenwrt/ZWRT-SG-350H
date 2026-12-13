@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   firmware:
+    name: 编译 SG-350H 固件并上传构建产物
     runs-on: ubuntu-24.04
     env:
       APPS: >-
@@ -127,6 +128,7 @@ jobs:
           if-no-files-found: error
 
   release:
+    name: 发布 SG-350H 固件到 GitHub Releases
     needs: firmware
     runs-on: ubuntu-24.04
     permissions:
