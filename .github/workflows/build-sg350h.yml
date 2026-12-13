@@ -1,0 +1,164 @@
+name: Build SG-350H firmware
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [next]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    env:
+      APPS: >-
+        luci-app-zte-iptv luci-app-prism luci-app-flowproxy luci-app-fwupdate
+        tailscale luci-app-tailscale-community luci-i18n-tailscale-community-zh-cn
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bison clang cmake cpio curl device-tree-compiler flex \
+            gawk gettext gcc-multilib g++-multilib git gperf help2man libelf-dev \
+            libncurses-dev libssl-dev libtool lld llvm ninja-build patch pkgconf \
+            python3-dev python3-ply python3-pyelftools rsync subversion swig \
+            unzip wget xxd zlib1g-dev zstd
+
+      - name: Install feeds
+        run: |
+          indexes=()
+          while read -r type name source; do
+            [[ -z "$type" || "$type" == \#* ]] && continue
+            revision=${source##*^}
+            [[ "$type" == src-git && "$source" == *^* && "$revision" =~ ^[0-9a-f]{40}$ ]] || {
+              echo "::error::Expected a pinned Git feed: $name"
+              exit 1
+            }
+            dir="feeds/$name"
+            git init -q "$dir"
+            git -C "$dir" remote add origin "${source%^*}"
+            for attempt in 1 2 3; do
+              if git -C "$dir" -c http.version=HTTP/1.1 fetch --no-tags --depth=1 origin "$revision"; then
+                break
+              fi
+              if [[ $attempt == 3 ]]; then
+                echo "::error::Cannot fetch $name at $revision after $attempt attempts"
+                exit 1
+              fi
+              sleep $((attempt * 5))
+            done
+            git -C "$dir" checkout -q --detach FETCH_HEAD
+            test "$(git -C "$dir" rev-parse HEAD)" = "$revision"
+            git -C "$dir" submodule update --init --recursive --depth 1
+            indexes+=("$dir.index")
+          done < feeds.conf.default
+          test "${#indexes[@]}" -gt 0
+          ./scripts/feeds update -i
+          for index in "${indexes[@]}"; do
+            test -s "$index" || { echo "::error::Empty or missing $index"; exit 1; }
+          done
+          ./scripts/feeds install -a
+
+      - name: Use this repository for online updates
+        run: |
+          sed -i "s|cnjn/immortalwrt|$GITHUB_REPOSITORY|g" \
+            package/utils/fwupdate/files/fwupdate.{config,uc} \
+            package/utils/luci-app-fwupdate/htdocs/luci-static/resources/view/system/fwupdate.js
+          grep -Fq "option repo '$GITHUB_REPOSITORY'" package/utils/fwupdate/files/fwupdate.config
+
+      - name: Select STAR SG-350H only
+        run: |
+          profile=CONFIG_TARGET_zte_zx279133_DEVICE_star_sg350h=y
+          printf '%s\n' CONFIG_TARGET_zte=y CONFIG_TARGET_zte_zx279133=y "$profile" > .config
+          for app in $APPS; do
+            echo "CONFIG_PACKAGE_$app=y" >> .config
+          done
+          make defconfig
+          for app in $APPS; do
+            grep -Fx "CONFIG_PACKAGE_$app=y" .config || { echo "::error::Missing $app"; exit 1; }
+          done
+          test "$(grep -E '^CONFIG_TARGET_zte_zx279133_DEVICE_.*=y$' .config)" = "$profile"
+          grep -qx 'CONFIG_TARGET_ROOTFS_INITRAMFS_SEPARATE=y' .config
+          grep -qx 'CONFIG_TARGET_ROOTFS_SQUASHFS=y' .config
+
+      - name: Build firmware
+        run: |
+          make -j"$(nproc)" download
+          make -j"$(nproc)" || make -j1 V=s
+
+      - name: Collect boot and upgrade images
+        run: |
+          mkdir firmware
+          target=bin/targets/zte/zx279133
+          for app in $APPS; do
+            grep -h "^$app - " "$target"/*.manifest || { echo "::error::$app missing from firmware"; exit 1; }
+          done
+          revision=$(cat "$target/version.buildinfo")
+          [[ "$revision" =~ ^r[0-9]+(\+[0-9]+)?-[0-9a-f]+$ ]]
+          for suffix in initramfs.itb squashfs-sysupgrade.bin; do
+            images=(bin/targets/zte/zx279133/*-star_sg350h-"$suffix")
+            test "${#images[@]}" -eq 1 && test -s "${images[0]}" || {
+              echo "::error::Expected one nonempty SG-350H $suffix image"
+              exit 1
+            }
+            name=$(basename "${images[0]}")
+            if [[ "$suffix" == squashfs-sysupgrade.bin ]]; then
+              name="${name%.bin}-$revision.bin"
+            fi
+            cp "${images[0]}" "firmware/$name"
+          done
+          cd firmware
+          sha256sum *.itb *.bin > sha256sums
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SG-350H-${{ github.sha }}
+          path: firmware/
+          if-no-files-found: error
+
+  release:
+    needs: firmware
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: SG-350H-${{ github.sha }}
+          path: firmware
+
+      - name: Publish SG-350H firmware to this repository
+        working-directory: firmware
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TZ: Asia/Shanghai
+        run: |
+          sha256sum -c sha256sums
+          stamp=$(date +%Y%m%d-%H%M%S)
+          tag="SG-350H-$stamp-$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          **STAR SG-350H · ZTE ZX279133**
+
+          构建完成时间（北京时间）$(date '+%Y-%m-%d %H:%M:%S')
+          [源码提交 $GITHUB_SHA]($source/commit/$GITHUB_SHA) · [构建记录]($source/actions/runs/$GITHUB_RUN_ID)
+
+          - 首次刷机请先阅读 [SG-350H 刷机指南]($source/blob/$GITHUB_SHA/docs/ttl-flash-sg350h.md)，使用 initramfs.itb 进行内存引导。
+          - 正式安装或升级使用 squashfs-sysupgrade-r*.bin，刷机时请将指南中的文件名换成实际下载的文件名。
+          - 已预装 IPTV、Prism、FlowProxy、Tailscale 和在线升级。
+          - 下载后请对照 sha256sums 校验固件。
+          EOF
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" \
+            *-star_sg350h-initramfs.itb *-star_sg350h-squashfs-sysupgrade-r*.bin sha256sums
+          echo "[下载 SG-350H 固件]($source/releases/tag/$tag)" >> "$GITHUB_STEP_SUMMARY"

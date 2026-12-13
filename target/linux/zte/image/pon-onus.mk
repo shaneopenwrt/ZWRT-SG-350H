@@ -77,6 +77,7 @@ define Device/star_sg350h
   $(Device/zte-xgpon-onu-zxboot-ubi)
   DEVICE_VENDOR := STAR
   DEVICE_MODEL := SG350H
+  DEVICE_PACKAGES += tailscale luci-app-tailscale-community luci-i18n-tailscale-community-zh-cn
   DEVICE_DTS := zx279133-star-sg350h
   SUPPORTED_DEVICES += star,sg350h zte,sg351-sg350-v1.1 zte,zxslc-sg351-sg350-v1_1
 endef

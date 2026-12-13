@@ -1,6 +1,14 @@
 <img src="https://avatars.githubusercontent.com/u/53193414?s=200&v=4" alt="ImmortalWrt logo" width="140" height="140" align="right">
 
-# ZWRT — ImmortalWrt for ZTE ZX279133 / ZX279132
+# ZWRT SG-350H
+
+本仓库的 [GitHub Actions](../../actions/workflows/build-sg350h.yml) 只编译 STAR SG-350H（`star_sg350h`）。向 `next` 推送代码或手动运行工作流后，构建成功会自动发布到 [Releases](../../releases)，仅修改 Markdown 或 docs 目录不会触发构建。
+
+首次引导请按[刷机指南](docs/ttl-flash-sg350h.md)使用 `initramfs.itb`，安装和升级使用 `squashfs-sysupgrade-r*.bin`。下载后用 `sha256sums` 校验。
+
+固件预装 Tailscale 社区版中文管理界面、IPTV、Prism、FlowProxy 和在线升级。Tailscale 需自行登录。默认使用 PON 上行，可在 LuCI 的 PON 配置页切换到 LAN1（2.5G）或 LAN2–4（千兆）。切换前请将管理网线移到其他 LAN 口，保存配置后设备会重启。
+
+## 上游 ZWRT 平台说明
 
 基于 [ImmortalWrt](https://github.com/immortalwrt/immortalwrt) `openwrt-25.12` 与 **Linux 7.3.8** 内核，面向中兴 **ZX279133 / ZX279132 (ARM64 Cortex-A53)** 路由与光猫家族的开源统一适配项目。
 
