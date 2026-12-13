@@ -109,6 +109,7 @@ list)
 	"backup_calib": {},
 	"collect_debug": {},
 	"bind_wan": { "payload": "string" },
+	"switch_uplink": { "payload": "string" },
 	"bind_iptv": { "payload": "string" },
 	"bind_bridge": { "payload": "string" },
 	"unbind_bridge": { "payload": "string" },
@@ -137,6 +138,10 @@ call)
 	backup_calib)      run_mgr backup-calib ;;
 	collect_debug)     run_mgr collect-debug ;;
 	bind_wan)          run_bind_cmd bind-wan ;;
+	switch_uplink)
+		MGR=/usr/libexec/zte-switch-uplink
+		run_bind_cmd switch-uplink
+		;;
 	bind_iptv)         run_bind_cmd bind-iptv ;;
 	bind_bridge)       run_bind_cmd bind-bridge ;;
 	unbind_bridge)     run_bind_cmd unbind-bridge ;;

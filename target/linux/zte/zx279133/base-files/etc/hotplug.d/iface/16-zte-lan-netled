@@ -1,0 +1,54 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+case "$ACTION" in
+	ifup|ifdown|ifupdate) ;;
+	*) exit 0 ;;
+esac
+
+led=/sys/class/leds/green:net
+owner=/var/run/zte-lan-netled
+[ -d "$led" ] || exit 0
+. /lib/functions.sh
+. /lib/functions/network.sh
+
+check_uplink() {
+	local iface="$1" dev l3
+	dev="$(uci -q get "network.$iface.device")" || return 0
+	case "$dev" in
+		lan[1-4]|lan[1-4].*) ;;
+		*) return 0 ;;
+	esac
+	managed=1
+	network_is_up "$iface" && network_get_device l3 "$iface" || return 0
+	if ip -4 route show default dev "$l3" | grep -q '^default' ||
+	   ip -6 route show default dev "$l3" | grep -q '^default'; then
+		online=1
+	fi
+}
+
+check_zone() {
+	local name networks iface
+	config_get name "$1" name
+	[ "$name" = wan ] || return 0
+	config_get networks "$1" network
+	for iface in $networks; do
+		check_uplink "$iface"
+	done
+}
+
+managed=0
+online=0
+config_load firewall
+config_foreach check_zone zone
+if uci -q show system | grep -Fq ".sysfs='green:net'"; then
+	rm -f "$owner"
+	exit 0
+fi
+if [ "$managed" = 1 ]; then
+	: > "$owner"
+	echo none > "$led/trigger"
+	echo "$online" > "$led/brightness"
+elif [ -e "$owner" ]; then
+	echo 0 > "$led/brightness"
+	rm -f "$owner"
+fi

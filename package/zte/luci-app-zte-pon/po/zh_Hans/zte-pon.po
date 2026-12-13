@@ -159,8 +159,8 @@ msgstr "重置 PON MAC 与 SerDes 将导致光链路与 PPPoE 拨号短暂中断
 msgid "Stop Laser"
 msgstr "关闭激光"
 
-msgid "This will shut down the PON daemon and disable the TX optical laser until re-applied. Continue?"
-msgstr "该操作将停止 zte-pond 进程并关闭光口激光发射，直到重新应用配置后恢复，是否继续？"
+msgid "PON and the TX laser will stay off after reboot. Enable PON in settings to restore service. Continue?"
+msgstr "关闭后，PON 和光口激光在重启后仍会保持关闭。要恢复服务，请在设置中重新启用 PON。是否继续？"
 
 msgid "Auto: 5s"
 msgstr "自动刷新: 5秒"

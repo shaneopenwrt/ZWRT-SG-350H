@@ -3166,10 +3166,13 @@ case "$cmd" in
 		;;
 	stop)
 		acquire_mgr_lock
+		uci set pon.main.enabled=0 && uci commit pon || fail "Failed to save PON disable setting"
 		pon_dev="$(find_pon_netdev 2>/dev/null || true)"
 		[ -x /etc/init.d/zte-pond ] && /etc/init.d/zte-pond stop 2>/dev/null || true
 		[ -n "$pon_dev" ] && ip link set dev "$pon_dev" down 2>/dev/null || true
-		[ -c /dev/zte-pon ] && /usr/sbin/zte-ponctl stop 2>/dev/null || true
+		if [ -c /dev/zte-pon ]; then
+			/usr/sbin/zte-ponctl stop || fail "Failed to stop PON laser"
+		fi
 		printf '{"ok":true}\n'
 		;;
 	register)

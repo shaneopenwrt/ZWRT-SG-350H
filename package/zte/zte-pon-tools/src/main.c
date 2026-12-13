@@ -612,6 +612,11 @@ static void pon_led_apply_one(struct zte_pond_ctx *ctx, const char *dir,
 {
 	if (!dir || !*dir)
 		return;
+	/* LAN uplinks keep the Internet LED even when zte-pond exits. */
+	if (dir == ctx->led_net_dir && access("/var/run/zte-lan-netled", F_OK) == 0) {
+		*cur_mode = -2;
+		return;
+	}
 	if (uci_owned) {
 		if (*cur_mode != -2) {
 			zte_pond_log_event(ctx, "led",

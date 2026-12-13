@@ -477,7 +477,7 @@ return view.extend({
 						'class': 'zpon-btn zpon-btn-danger',
 						'click': function() {
 							self.runAction('stop', _('Stop Laser'),
-								_('This will shut down the PON daemon and disable the TX optical laser until re-applied. Continue?'));
+								_('PON and the TX laser will stay off after reboot. Enable PON in settings to restore service. Continue?'));
 						}
 					}, _('Stop Laser')),
 					E('button', {
