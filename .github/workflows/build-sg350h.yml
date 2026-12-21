@@ -155,7 +155,7 @@ jobs:
           构建完成时间（北京时间）$(date '+%Y-%m-%d %H:%M:%S')
           [源码提交 $GITHUB_SHA]($source/commit/$GITHUB_SHA) · [构建记录]($source/actions/runs/$GITHUB_RUN_ID)
 
-          - 首次刷机请先阅读 [SG-350H 刷机指南]($source/blob/$GITHUB_SHA/docs/ttl-flash-sg350h.md)，使用 initramfs.itb 进行内存引导。
+          - 首次刷机请先阅读 [SG-350H 刷机指南]($source/blob/$GITHUB_SHA/docs/flashing/ttl-flash-sg350h.md)，使用 initramfs.itb 进行内存引导。
           - 正式安装或升级使用 squashfs-sysupgrade-r*.bin，刷机时请将指南中的文件名换成实际下载的文件名。
           - 已预装 IPTV、Prism、FlowProxy、Tailscale 和在线升级。
           - 下载后请对照 sha256sums 校验固件。
