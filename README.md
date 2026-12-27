@@ -6,7 +6,7 @@
 
 首次引导请按[刷机指南](docs/flashing/ttl-flash-sg350h.md)使用 `initramfs.itb`，安装和升级使用 `squashfs-sysupgrade-r*.bin`。下载后用 `sha256sums` 校验。
 
-固件预装 Tailscale 社区版中文管理界面、IPTV、Prism、FlowProxy 和在线升级。Tailscale 需自行登录。
+固件预装 Tailscale 社区版中文管理界面、IPTV、ZMesh 受控端（`zmesh-agent`）、UPnP、流量审计（`zte-audit`）和在线升级，使用 Bootstrap 主题。Tailscale 需自行登录。
 
 全新刷机后，PON 光模块默认关闭。可在 LuCI 的 PON 配置页选择 PON 光口、LAN1（2.5G）或 LAN2–4（千兆）作为上行端口。点击“切换并重启”后，选择 PON 会开启光模块，选择 LAN 会关闭光模块。切换到 LAN 前，请先将管理网线移到其他 LAN 口。
 

@@ -17,8 +17,10 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       APPS: >-
-        luci-app-zte-iptv luci-app-prism luci-app-flowproxy luci-app-fwupdate
+        luci-app-zte-iptv zmesh-agent luci-app-fwupdate luci-theme-bootstrap
+        luci-app-upnp luci-i18n-upnp-zh-cn zte-audit luci-app-zte-audit
         tailscale luci-app-tailscale-community luci-i18n-tailscale-community-zh-cn
+      EXCLUDED_PACKAGES: luci-app-prism luci-app-flowproxy luci-theme-design
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,6 +86,9 @@ jobs:
           for app in $APPS; do
             echo "CONFIG_PACKAGE_$app=y" >> .config
           done
+          for pkg in $EXCLUDED_PACKAGES; do
+            echo "# CONFIG_PACKAGE_$pkg is not set" >> .config
+          done
           make defconfig
           for app in $APPS; do
             grep -Fx "CONFIG_PACKAGE_$app=y" .config || { echo "::error::Missing $app"; exit 1; }
@@ -103,6 +108,12 @@ jobs:
           target=bin/targets/zte/zx279133
           for app in $APPS; do
             grep -h "^$app - " "$target"/*.manifest || { echo "::error::$app missing from firmware"; exit 1; }
+          done
+          for pkg in $EXCLUDED_PACKAGES; do
+            if grep -h "^$pkg - " "$target"/*.manifest; then
+              echo "::error::Unexpected $pkg in firmware"
+              exit 1
+            fi
           done
           revision=$(cat "$target/version.buildinfo")
           [[ "$revision" =~ ^r[0-9]+(\+[0-9]+)?-[0-9a-f]+$ ]]
@@ -157,7 +168,7 @@ jobs:
 
           - 首次刷机请先阅读 [SG-350H 刷机指南]($source/blob/$GITHUB_SHA/docs/flashing/ttl-flash-sg350h.md)，使用 initramfs.itb 进行内存引导。
           - 正式安装或升级使用 squashfs-sysupgrade-r*.bin，刷机时请将指南中的文件名换成实际下载的文件名。
-          - 已预装 IPTV、Prism、FlowProxy、Tailscale 和在线升级。
+          - 已预装 IPTV、ZMesh 受控端（zmesh-agent）、UPnP、流量审计（zte-audit）、Tailscale 和在线升级，使用 Bootstrap 主题。
           - 下载后请对照 sha256sums 校验固件。
           EOF
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
