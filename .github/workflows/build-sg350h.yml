@@ -17,7 +17,8 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       APPS: >-
-        luci-app-zte-iptv zmesh-agent luci-app-fwupdate luci-theme-bootstrap
+        luci-app-zte-iptv luci-app-fwupdate luci-theme-bootstrap
+        zmesh-agent luci-app-zmesh luci-i18n-zmesh-zh-cn
         luci-app-upnp luci-i18n-upnp-zh-cn zte-audit luci-app-zte-audit
         tailscale luci-app-tailscale-community luci-i18n-tailscale-community-zh-cn
       EXCLUDED_PACKAGES: luci-app-prism luci-app-flowproxy luci-theme-design
@@ -78,6 +79,19 @@ jobs:
             package/utils/fwupdate/files/fwupdate.{config,uc} \
             package/utils/luci-app-fwupdate/htdocs/luci-static/resources/view/system/fwupdate.js
           grep -Fq "option repo '$GITHUB_REPOSITORY'" package/utils/fwupdate/files/fwupdate.config
+
+      - name: Keep SG-350H in standalone agent mode by default
+        run: |
+          # Only change the packaged defaults. Sysupgrade can restore an existing /etc/config/zmesh.
+          cfg=package/fxfall/zmesh/zmesh/files/zmesh.config
+          sed -i "/^config zmesh 'global'$/,/^$/ {
+            s/option enabled '1'/option enabled '0'/
+            s/option role 'controller'/option role 'agent'/
+          }" "$cfg"
+          global=$(sed -n "/^config zmesh 'global'$/,/^$/p" "$cfg")
+          for setting in "enabled '0'" "role 'agent'" "onboard_state 'standalone'"; do
+            grep -Eq "^[[:space:]]+option[[:space:]]+$setting$" <<< "$global"
+          done
 
       - name: Select STAR SG-350H only
         run: |
@@ -168,7 +182,8 @@ jobs:
 
           - 首次刷机请先阅读 [SG-350H 刷机指南]($source/blob/$GITHUB_SHA/docs/flashing/ttl-flash-sg350h.md)，使用 initramfs.itb 进行内存引导。
           - 正式安装或升级使用 squashfs-sysupgrade-r*.bin，刷机时请将指南中的文件名换成实际下载的文件名。
-          - 已预装 IPTV、ZMesh 受控端（zmesh-agent）、UPnP、流量审计（zte-audit）、Tailscale 和在线升级，使用 Bootstrap 主题。
+          - 已预装 ZMesh 中文管理页和受控端（zmesh-agent）。进入「网络 → Mesh 组网」管理，全新安装默认作为受控端。
+          - 已预装 IPTV、UPnP、流量审计（zte-audit）、Tailscale 和在线升级，使用 Bootstrap 主题。
           - 下载后请对照 sha256sums 校验固件。
           EOF
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \

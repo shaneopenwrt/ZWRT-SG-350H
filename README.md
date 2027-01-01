@@ -6,7 +6,9 @@
 
 首次引导请按[刷机指南](docs/flashing/ttl-flash-sg350h.md)使用 `initramfs.itb`，安装和升级使用 `squashfs-sysupgrade-r*.bin`。下载后用 `sha256sums` 校验。
 
-固件预装 Tailscale 社区版中文管理界面、IPTV、ZMesh 受控端（`zmesh-agent`）、UPnP、流量审计（`zte-audit`）和在线升级，使用 Bootstrap 主题。Tailscale 需自行登录。
+固件预装 Tailscale 社区版中文管理界面、IPTV、ZMesh、UPnP、流量审计（`zte-audit`）和在线升级，使用 Bootstrap 主题。Tailscale 需自行登录。
+
+在 LuCI 的「网络 → Mesh 组网」可查看拓扑和管理节点。全新安装默认运行受控端（`zmesh-agent`），主控服务（`zmeshd`）默认关闭。需要作为有线主控时，可在「无线与组网」中启用 Mesh 并选择有线主控角色。保留配置升级时，已有的 ZMesh 配置优先。
 
 全新刷机后，PON 光模块默认关闭。可在 LuCI 的 PON 配置页选择 PON 光口、LAN1（2.5G）或 LAN2–4（千兆）作为上行端口。点击“切换并重启”后，选择 PON 会开启光模块，选择 LAN 会关闭光模块。切换到 LAN 前，请先将管理网线移到其他 LAN 口。
 

@@ -229,6 +229,32 @@ static void test_s06_to_s09_sysupgrade_and_custom_fingerprints(void)
 	printf("[PASS] S06-S09: FG-ZMA-09 sysupgrade -c DHCP/Firewall/Proxy & disabled-custom-Wi-Fi locks verified\n");
 }
 
+static void test_standalone_agent_defaults(void)
+{
+	struct zmesh_onboard_verdict v;
+
+	reset_twin("standalone-agent");
+	write_rel("/rom/etc/shadow", "root:::0:99999:7:::\n", 0600);
+	write_rel("/etc/shadow", "root:::0:99999:7:::\n", 0600);
+	write_rel("/etc/config/zmesh", "config zmesh 'global'\n"
+		  "\toption enabled '0'\n\toption role 'agent'\n"
+		  "\toption onboard_state 'standalone'\n", 0600);
+	zmesh_onboard_evaluate(g_root, g_wdir, "br-lan", false, zmesh_mono_ms(), &v);
+	assert(v.state == ZMESH_ONBOARD_FACTORY_UNCONFIGURED && v.adopt_allowed);
+
+	/* A retained network configuration still requires explicit pairing. */
+	write_rel("/etc/config/dhcp", "config host\n\toption name 'nas'\n", 0644);
+	zmesh_onboard_evaluate(g_root, g_wdir, "br-lan", false, zmesh_mono_ms(), &v);
+	assert(v.state == ZMESH_ONBOARD_STANDALONE_LOCKED && !v.adopt_allowed);
+
+	write_rel("/etc/config/zmesh", "config zmesh 'global'\n"
+		  "\toption enabled '0'\n\toption role 'agent'\n"
+		  "\toption onboard_state 'bound'\n", 0600);
+	zmesh_onboard_evaluate(g_root, g_wdir, "br-lan", false, zmesh_mono_ms(), &v);
+	assert(v.state == ZMESH_ONBOARD_BOUND_AGENT && v.adopt_allowed);
+	printf("[PASS] Standalone agent defaults preserve factory and upgrade checks\n");
+}
+
 static void test_s10_to_s12_xiaomi_miwifi_states(void)
 {
 	struct zmesh_onboard_verdict v;
@@ -386,6 +412,7 @@ int main(void)
 	test_s03_s04_qwrt_salted_rom_shadow_diff();
 	test_s05_ext4_fail_closed_guard();
 	test_s06_to_s09_sysupgrade_and_custom_fingerprints();
+	test_standalone_agent_defaults();
 	test_s10_to_s12_xiaomi_miwifi_states();
 	test_s13_pair_window_and_binding_transitions();
 	test_s14_hotplug_button_script_e2e();
@@ -394,6 +421,6 @@ int main(void)
 		(void)snprintf(cmd, sizeof(cmd), "rm -rf \"%s\"", g_root);
 		(void)system(cmd);
 	}
-	printf("[PASS] All 14 M1 Normative Anti-Hijack Onboarding FSM scenarios passed!\n");
+	printf("[PASS] All M1 onboarding scenarios passed!\n");
 	return 0;
 }

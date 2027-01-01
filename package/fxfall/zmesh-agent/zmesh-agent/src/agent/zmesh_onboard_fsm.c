@@ -933,16 +933,21 @@ void zmesh_onboard_evaluate(const char *root_prefix,
 			out->adopt_allowed = true;
 			(void)snprintf(out->reason, sizeof(out->reason),
 				       "factory unconfigured agent");
-		} else {
+			return;
+		}
+		if (strcmp(onb, "standalone") != 0) {
 			out->state = ZMESH_ONBOARD_BOUND_AGENT;
 			out->adopt_allowed = true;
 			(void)snprintf(out->reason, sizeof(out->reason), "role=agent ready");
+			return;
 		}
-		return;
+		/* A standalone agent preset has no binding. Keep the factory and
+		 * saved-network checks below even when the controller is off. */
 	}
 
 	/* 5. Local ZMesh / ZTE-Mesh controller disabled or configured */
-	if (fsm_read_uci_opt(root_prefix, "/etc/config/zmesh", "enabled",
+	if (!is_agent_role &&
+	    fsm_read_uci_opt(root_prefix, "/etc/config/zmesh", "enabled",
 			     en, sizeof(en)) && strcmp(en, "0") == 0) {
 		out->state = ZMESH_ONBOARD_YIELDED_CONTROLLER;
 		(void)snprintf(out->reason, sizeof(out->reason), "local zmesh enabled=0");
